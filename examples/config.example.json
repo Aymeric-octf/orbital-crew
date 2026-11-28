@@ -1,0 +1,15 @@
+{
+  "lang": "en",
+  "show_titles": true,
+  "show_agent_descriptions": true,
+  "hide": ["acme-corp", "internal-audit"],
+  "projects": [
+    { "match": "~/code/assistant*", "label": "Assistant", "skin": "orb" },
+    { "match": "*/infra", "label": "Infra", "skin": "engineer" },
+    { "match": "~/notes", "skin": "creator" }
+  ],
+  "agent_skins": {
+    "code-reviewer": "analyst",
+    "test-runner": "engineer"
+  }
+}

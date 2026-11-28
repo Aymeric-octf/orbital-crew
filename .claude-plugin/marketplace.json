@@ -1,0 +1,12 @@
+{
+  "name": "orbital-crew",
+  "description": "Orbital Crew: a live space-station view of your Claude Code sessions.",
+  "owner": { "name": "Aymeric-octf", "url": "https://github.com/Aymeric-octf" },
+  "plugins": [
+    {
+      "name": "orbital-crew",
+      "source": "./",
+      "description": "Adds /orbital-crew:station to open the live view of your sessions in the browser."
+    }
+  ]
+}

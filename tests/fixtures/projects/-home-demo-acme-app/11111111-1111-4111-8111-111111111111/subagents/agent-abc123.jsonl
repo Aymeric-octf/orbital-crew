@@ -1,0 +1,2 @@
+{"type": "user", "isSidechain": true, "agentId": "abc123", "timestamp": "2026-01-15T10:00:05.000Z", "message": {"content": "FIXTURE-SECRET-must-never-be-shown"}}
+{"type": "assistant", "isSidechain": true, "agentId": "abc123", "timestamp": "2026-01-15T10:00:06.000Z", "message": {"id": "msg_2", "content": [{"type": "tool_use", "id": "toolu_write", "name": "Write", "input": {"file_path": "/tmp/out.tsx", "content": "FIXTURE-SECRET-must-never-be-shown"}}, {"type": "text", "text": "FIXTURE-SECRET-must-never-be-shown"}]}}

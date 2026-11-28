@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbital Crew</title>
+<style>
+  :root {
+    --night: #15111d; --panel: #231c30; --panel2: #2f2540; --line: #1b1626; --light: #3d3150;
+    --text: #efe8f6; --soft: #a89cba; --accent: #f2c230;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; color: var(--text); overflow: hidden;
+    background: var(--night) radial-gradient(circle at 50% 40%, #241c33 0, #15111d 70%);
+    font: 700 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .06em; text-transform: uppercase;
+    -webkit-font-smoothing: none; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; flex-wrap: nowrap; min-width: 0; white-space: nowrap; }
+  header > * { flex-shrink: 0; }
+  h1 { margin: 0 6px 0 0; font-size: 14px; color: var(--accent); letter-spacing: .2em; text-shadow: 2px 2px 0 #7a5a10; }
+  /* "pixel" buttons: notched corners and stepped shadow */
+  .px { color: var(--text); background: var(--panel2); border: 0; padding: 6px 10px; cursor: pointer; font: inherit; letter-spacing: inherit;
+    box-shadow: 0 -3px 0 0 var(--line), 0 3px 0 0 var(--line), -3px 0 0 0 var(--line), 3px 0 0 0 var(--line), inset -2px -2px 0 0 #1f1830, inset 2px 2px 0 0 var(--light);
+    margin: 3px; }
+  .px:hover { background: #3a2e4f; }
+  .px:active { box-shadow: 0 -3px 0 0 var(--line), 0 3px 0 0 var(--line), -3px 0 0 0 var(--line), 3px 0 0 0 var(--line), inset 2px 2px 0 0 #1f1830; }
+  .px.on { background: var(--accent); color: #2a1e04; box-shadow: 0 -3px 0 0 var(--line), 0 3px 0 0 var(--line), -3px 0 0 0 var(--line), 3px 0 0 0 var(--line), inset -2px -2px 0 0 #b98f12, inset 2px 2px 0 0 #ffe27a; }
+  .tabs { display: flex; gap: 4px; }
+  select.px { flex-shrink: 1; min-width: 90px; max-width: 260px; text-transform: none; appearance: none; padding-right: 22px;
+    background: var(--panel2) linear-gradient(45deg, transparent 50%, var(--accent) 50%) no-repeat right 10px center / 6px 6px; }
+  .grow { flex: 1; }
+  .ctl { display: none; align-items: center; gap: 4px; }
+  .ctl.show { display: flex; }
+  #progress { width: 160px; flex-shrink: 1; min-width: 50px; height: 12px; background: var(--line); position: relative; cursor: pointer; margin: 0 6px; box-shadow: 0 0 0 2px var(--light); }
+  #progress i { position: absolute; left: 2px; top: 2px; bottom: 2px; background: repeating-linear-gradient(90deg, var(--accent) 0 6px, #c99a1a 6px 8px); width: 0; max-width: calc(100% - 4px); }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; padding: 0 12px 10px; position: relative; }
+  canvas.screen { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  #scene, #hud { box-shadow: 0 0 0 3px var(--line), 0 0 0 6px var(--light), 0 0 0 9px var(--line); }
+  #hud { margin-top: 9px; }
+  .banner { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); background: var(--panel); padding: 14px 22px; color: var(--accent);
+    letter-spacing: .14em; text-align: center; display: none; line-height: 1.5;
+    box-shadow: 0 -4px 0 0 var(--line), 0 4px 0 0 var(--line), -4px 0 0 0 var(--line), 4px 0 0 0 var(--line), inset 0 0 0 3px var(--accent), 6px 6px 0 4px rgba(0,0,0,.35); }
+  .banner small { display: block; color: var(--text); letter-spacing: .04em; margin-top: 6px; }
+  #legend { position: absolute; right: 16px; top: 8px; max-width: calc(100% - 32px); max-height: calc(100% - 16px); overflow: auto; background: var(--panel); padding: 12px 14px; display: none; line-height: 1;
+    box-shadow: 0 -3px 0 0 var(--line), 0 3px 0 0 var(--line), -3px 0 0 0 var(--line), 3px 0 0 0 var(--line), inset 0 0 0 2px var(--light); }
+  #legend.show { display: grid; gap: 8px; }
+  #legend div { display: flex; align-items: center; gap: 10px; color: var(--soft); text-transform: none; letter-spacing: .02em; font-weight: 400; }
+  #legend canvas { width: 21px; height: 21px; image-rendering: pixelated; background: #f6f4ee; padding: 3px; box-shadow: 0 0 0 2px var(--line); }
+  /* station look: glass panels, cyan neon */
+  body.station { --night: #04060f; --panel: #0a1430; --panel2: #0f1d44; --line: #050914; --light: #1aa6c4; --text: #dff8ff; --soft: #7fbcd0; --accent: #46f0ff;
+    background: #04060f radial-gradient(circle at 50% 35%, #0f1640 0, #04060f 70%); }
+  body.station h1 { color: #46f0ff; text-shadow: 0 0 6px rgba(70,240,255,.6), 2px 2px 0 #0d5f78; }
+  body.station .px { background: rgba(15,29,68,.85); box-shadow: 0 -2px 0 0 #1aa6c4, 0 2px 0 0 #1aa6c4, -2px 0 0 0 #1aa6c4, 2px 0 0 0 #1aa6c4, inset 0 0 0 1px rgba(70,240,255,.25); }
+  body.station .px.on { background: #46f0ff; color: #04131c; box-shadow: 0 -2px 0 0 #9ff8ff, 0 2px 0 0 #1aa6c4, -2px 0 0 0 #1aa6c4, 2px 0 0 0 #1aa6c4, 0 0 10px rgba(70,240,255,.6); }
+  body.station #scene, body.station #hud { box-shadow: 0 0 0 2px #1aa6c4, 0 0 0 4px #050914, 0 0 0 5px #46f0ff, 0 0 18px rgba(70,240,255,.35); }
+  body.station .banner { background: rgba(10,20,48,.92); color: #46f0ff; box-shadow: 0 0 0 2px #46f0ff, 0 0 18px rgba(70,240,255,.5); }
+  body.station canvas.screen { image-rendering: auto; }
+  /* the space background spills around the scene (blurred plate) instead of black bars */
+  #backdrop { display: none; position: fixed; inset: -60px; z-index: 0; pointer-events: none; }
+  body.station #backdrop { display: block; background: #04060f url('assets/station/interior-landscape.webp') center / cover no-repeat; filter: blur(22px) brightness(.45) saturate(1.2); }
+  body.station.portrait #backdrop { background-image: url('assets/station/interior-portrait.webp'); }
+  header, main { position: relative; z-index: 1; }
+  /* filming mode: the scene alone, no bar nor frame, stable framing */
+  body.film header, body.film #legend, body.film .banner, body.film #hud { display: none !important; }
+  body.film main { padding: 0; }
+  body.film #scene { box-shadow: none !important; }
+  body.film { cursor: none; }
+  /* the interface compacts with the width */
+  .i { display: none; }
+  .px .i + .t { margin-left: 0; }
+  #speed { display: none; }
+  @media (max-width: 1240px) {
+    h1 { font-size: 12px; letter-spacing: .12em; }
+    .px { padding: 6px 8px; }
+    [data-speed] { display: none; }
+    #speed { display: inline-block; }
+  }
+  @media (max-width: 1040px) {
+    .tabs .i { display: inline; }
+    .tabs .t { display: none; }
+    select.px { max-width: 200px; }
+    #progress { width: 90px; }
+  }
+  @media (max-width: 780px) {
+    h1 { display: none; }
+    header { gap: 6px; padding: 6px 8px; }
+    select.px { max-width: 150px; font-size: 11px; }
+    #restart { display: none; }
+  }
+  body.station #progress i { background: repeating-linear-gradient(90deg, #46f0ff 0 6px, #1aa6c4 6px 8px); }
+</style>
+</head>
+<body class="station">
+<div id="backdrop"></div>
+<header>
+  <h1>Orbital Crew</h1>
+  <div class="tabs">
+    <button class="px" data-mode="live" data-i18n-title="live"><span class="i">●</span><span class="t" data-i18n="live">Live</span></button>
+    <button class="px" data-mode="replay" data-i18n-title="replay"><span class="i">↻</span><span class="t" data-i18n="replay">Replay</span></button>
+    <button class="px" data-mode="demo" data-i18n-title="demo"><span class="i">▶</span><span class="t" data-i18n="demo">Demo</span></button>
+  </div>
+  <select class="px" id="sessions" data-i18n-title="session"></select>
+  <div class="ctl" id="ctl-replay">
+    <button class="px" id="play" data-i18n-title="play">❚❚</button>
+    <button class="px" data-speed="5">x5</button><button class="px" data-speed="10">x10</button><button class="px" data-speed="20">x20</button><button class="px" id="speed" data-i18n-title="speed">x10</button>
+    <button class="px" id="restart" data-i18n-title="restart">↺</button>
+    <div id="progress" data-i18n-title="progress"><i></i></div>
+  </div>
+  <div class="grow"></div>
+  <button class="px" id="full" data-i18n-title="full">⤢</button>
+  <button class="px" id="help" data-i18n-title="help">?</button>
+</header>
+<main>
+  <canvas class="screen" id="scene" width="416" height="240"></canvas>
+  <canvas class="screen" id="hud" width="416" height="24"></canvas>
+  <div class="banner" id="banner"></div>
+  <div id="legend"></div>
+</main>
+<script src="i18n.js"></script>
+<script src="common.js"></script>
+<script src="nav.js"></script>
+<script src="station.js"></script>
+<script src="engine.js"></script>
+<script src="bugs.js"></script>
+</body>
+</html>

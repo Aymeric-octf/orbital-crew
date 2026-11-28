@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "orbital-crew"
+version = "0.1.0"
+description = "A live space-station view of your Claude Code sessions. Local, read-only, no network."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Aymeric-octf" }]
+keywords = ["claude-code", "visualization", "agents", "developer-tools"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Web Environment",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Aymeric-octf/orbital-crew"
+Issues = "https://github.com/Aymeric-octf/orbital-crew/issues"
+
+[project.scripts]
+orbital-crew = "orbital_crew.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/orbital_crew"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/orbital_crew", "tests", "README.md", "LICENSE", "examples"]

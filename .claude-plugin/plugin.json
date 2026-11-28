@@ -1,0 +1,11 @@
+{
+  "name": "orbital-crew",
+  "displayName": "Orbital Crew",
+  "version": "0.1.0",
+  "description": "A live space-station view of your Claude Code sessions in the browser. Local, read-only, no network.",
+  "author": { "name": "Aymeric-octf", "url": "https://github.com/Aymeric-octf" },
+  "homepage": "https://github.com/Aymeric-octf/orbital-crew",
+  "repository": "https://github.com/Aymeric-octf/orbital-crew",
+  "license": "MIT",
+  "keywords": ["visualization", "sessions", "sub-agents", "dashboard"]
+}
