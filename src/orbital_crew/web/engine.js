@@ -673,6 +673,7 @@ function params() { const h = location.hash.slice(1); const o = {}; for (const k
 
 async function setMode(m, opts) {
   opts = opts || {};
+  if (CFG.demo_only) m = 'demo';
   if (source.stop) source.stop();
   mode = m; source = noSource; tickBuf.length = 0;
   $('banner').style.display = 'none';
@@ -776,6 +777,11 @@ fit();
 
 function route() {
   const p0 = params();
+  if (CFG.demo_only) {                                   // demo-only server: no live, no replay, nothing to read
+    document.querySelectorAll('[data-mode="live"], [data-mode="replay"]').forEach(b => { b.style.display = 'none'; });
+    setMode('demo');
+    return;
+  }
   if (p0.speed && [5, 10, 20].includes(+p0.speed)) player.speed = +p0.speed;
   markSpeed();
   if ('replay' in p0) setMode('replay', { id: p0.replay, at: p0.at ? +p0.at : 0 });

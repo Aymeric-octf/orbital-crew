@@ -2,6 +2,7 @@
 
 Routes: / (page), static files of web/, /api/ping, /api/config, /api/sessions?scope=live|replay,
 /api/events?id=...&mode=live|replay&cursor=N, POST /api/stop (with the X-Orbital-Crew header).
+A demo-only server (serve(demo=True)) never touches the transcripts: both data routes answer 404.
 Nothing is logged, nothing is written, no outgoing network call.
 """
 import json
@@ -24,7 +25,7 @@ LIVE = {}          # id -> Session followed live (8 at most)
 REPLAY = {}        # (id, size) -> computed answer
 LOCK = threading.Lock()          # live sessions
 REPLAY_LOCK = threading.Lock()   # replays (a long parse must not block live polls)
-STATE = {'last_hit': time.time(), 'server': None}
+STATE = {'last_hit': time.time(), 'server': None, 'demo': False}
 
 
 def live_events(sid, cursor):
@@ -119,9 +120,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, fh.read(), 'image/webp')
             return self.send(404, {'error': 'not found'})
         if u.path == '/api/ping':
-            return self.send(200, {'ok': True, 'app': APP, 'version': __version__})
+            return self.send(200, {'ok': True, 'app': APP, 'version': __version__, 'demo_only': STATE['demo']})
         if u.path == '/api/config':
-            return self.send(200, reader.CONFIG.public())
+            return self.send(200, dict(reader.CONFIG.public(), demo_only=STATE['demo']))
+        if STATE['demo'] and u.path in ('/api/sessions', '/api/events'):
+            return self.send(404, {'error': 'demo-only server: no session is read'})
         if u.path == '/api/sessions':
             with LOCK:            # a session waiting for the user stays live, even if silent for 10 min
                 keep = {sid for sid, s in LIVE.items() if s.waiting()}
@@ -157,9 +160,11 @@ def _watch_idle(seconds):
             return
 
 
-def serve(port=4747, parent=None, idle_exit=None, quiet=False):
+def serve(port=4747, parent=None, idle_exit=None, quiet=False, demo=False):
     """Run the server until Ctrl-C, /api/stop, the parent process exit (--parent) or idle_exit seconds
-    without any request (background mode: the page pings every 20 s while it is open)."""
+    without any request (background mode: the page pings every 20 s while it is open).
+    demo=True: demo-only server, the transcripts are never read."""
+    STATE['demo'] = demo
     try:
         srv = ThreadingHTTPServer(('127.0.0.1', port), Handler)
     except OSError:

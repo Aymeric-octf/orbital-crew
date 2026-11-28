@@ -42,13 +42,16 @@ The browser opens on `http://127.0.0.1:4747`. `Ctrl-C` stops it.
 ```text
 orbital-crew [live|replay|demo]    live (default): sessions active in the last 10 min
                                    replay: pick a past session and watch it at x5, x10 or x20
-                                   demo: fake data, nothing is read
+                                   demo: fake data only; a server started this way never reads your
+                                   transcripts, and its page cannot switch to live or replay
   --port N          default 4747 (or $ORBITAL_CREW_PORT)
   --no-open         do not open the browser
   --background      start detached and return; it stops itself 10 min after the last tab is closed
   --config PATH     default ~/.config/orbital-crew/config.json (or $ORBITAL_CREW_CONFIG)
 orbital-crew stop   stop a background server
 ```
+
+`orbital-crew demo` is safe to show or record: its server answers 404 on the session routes and never opens a transcript file. If a normal server is already running on the port, `demo` reuses it (that server already reads your sessions, so its page can still switch to live); a demo-only server is never reused for `live` or `replay`, run `orbital-crew stop` first.
 
 Keyboard: `F` full screen, `Space` pause a replay, `?` button for the legend. Add `#lang=fr` to the address for the French interface.
 
@@ -70,7 +73,7 @@ macos/build.sh            # builds macos/build/Orbital Crew.app
 macos/build.sh --install  # and copies it to ~/Applications
 ```
 
-The app carries its own copy of the Python package and starts it with your `python3`, on port 4747 with the default config file.
+The app carries its own copy of the Python package and starts it with your `python3`, on port 4747 with the default config file. Its server is a normal one (the app switches between live, replay and demo), so for a demo that reads nothing, use `orbital-crew demo`.
 
 ## Compatibility
 

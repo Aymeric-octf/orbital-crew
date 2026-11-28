@@ -149,10 +149,10 @@ class CommandLine(unittest.TestCase):
 
     def test_background_lifecycle(self):
         s = socket.socket(); s.bind(('127.0.0.1', 0)); port = str(s.getsockname()[1]); s.close()
-        r = self.run_cli('demo', '--background', '--no-open', '--port', port)
+        r = self.run_cli('live', '--background', '--no-open', '--port', port)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('127.0.0.1:%s/#demo' % port, r.stdout)
-        r = self.run_cli('live', '--background', '--no-open', '--port', port)     # reused, with a notice
+        self.assertIn('127.0.0.1:%s/#live' % port, r.stdout)
+        r = self.run_cli('demo', '--background', '--no-open', '--port', port)     # reused, with a notice
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('already running', r.stderr)
         r = self.run_cli('stop', '--port', port)
@@ -160,6 +160,12 @@ class CommandLine(unittest.TestCase):
         time.sleep(0.5)
         r = self.run_cli('stop', '--port', port)
         self.assertIn('Nothing running', r.stdout)
+        r = self.run_cli('demo', '--background', '--no-open', '--port', port)     # demo-only server...
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = self.run_cli('live', '--background', '--no-open', '--port', port)     # ...is never reused for live
+        self.assertEqual(r.returncode, 3)
+        self.assertIn('demo-only', r.stderr)
+        self.assertIn('Stopped', self.run_cli('stop', '--port', port).stdout)
 
     def test_bad_port_variable_and_bad_config(self):
         r = self.run_cli('stop', env={'ORBITAL_CREW_PORT': 'abc'})
@@ -183,3 +189,84 @@ class CommandLine(unittest.TestCase):
         finally:
             if p.poll() is None:
                 p.kill()
+
+
+class DemoOnly(unittest.TestCase):
+    """`orbital-crew demo` starts a demo-only server: no session is returned and no transcript file is even opened
+    (checked with a Python audit hook in the server process: open, scandir and listdir under the transcript folder)."""
+
+    HOOK = r'''
+import os, sys
+FIX, LOG = os.path.realpath(sys.argv[1]), sys.argv[2]
+def hook(event, args):
+    if event in ('open', 'os.scandir', 'os.listdir', 'glob.glob', 'os.stat') and args:
+        p = args[0]
+        if isinstance(p, bytes):
+            p = p.decode('utf-8', 'replace')
+        if isinstance(p, str) and os.path.realpath(p).startswith(FIX):
+            with LOG_FH_LOCK:
+                LOG_FH.write(event + ' ' + p + '\n'); LOG_FH.flush()
+import threading
+LOG_FH_LOCK = threading.Lock()
+LOG_FH = open(LOG, 'w')
+sys.addaudithook(hook)
+from orbital_crew.cli import main
+sys.exit(main(sys.argv[3:]))
+'''
+
+    def test_demo_server_reads_nothing(self):
+        s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
+        with tempfile.TemporaryDirectory() as d:
+            log, script = os.path.join(d, 'opened.log'), os.path.join(d, 'hooked.py')
+            with open(script, 'w') as fh:
+                fh.write(self.HOOK)
+            env = dict(os.environ, CLAUDE_CONFIG_DIR=FIX, PYTHONPATH=os.path.join(ROOT, 'src'),
+                       ORBITAL_CREW_CONFIG=os.path.join(d, 'none.json'))
+            srv = subprocess.Popen([sys.executable, script, FIX, log, 'demo', '--no-open', '--port', str(port)],
+                                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                base = 'http://127.0.0.1:%d' % port
+                for _ in range(60):
+                    try:
+                        urllib.request.urlopen(base + '/api/ping', timeout=1).read(); break
+                    except Exception:
+                        time.sleep(0.1)
+                ping = json.loads(urllib.request.urlopen(base + '/api/ping', timeout=5).read())
+                self.assertTrue(ping['demo_only'])
+                self.assertTrue(json.loads(urllib.request.urlopen(base + '/api/config', timeout=5).read())['demo_only'])
+                for path in ('/api/sessions?scope=live', '/api/sessions?scope=replay',
+                             '/api/events?mode=replay&id=11111111-1111-4111-8111-111111111111',
+                             '/api/events?mode=live&id=11111111-1111-4111-8111-111111111111&cursor=0'):
+                    with self.assertRaises(urllib.error.HTTPError) as cm:
+                        urllib.request.urlopen(base + path, timeout=5)
+                    self.assertEqual(cm.exception.code, 404, path)
+                    self.assertNotIn(b'Fix the CSV', cm.exception.read())
+                self.assertEqual(urllib.request.urlopen(base + '/', timeout=5).status, 200)
+            finally:
+                srv.terminate(); srv.wait(5)
+            with open(log) as fh:
+                self.assertEqual(fh.read(), '', 'the demo server touched the transcript folder')
+
+    def test_the_hook_does_see_a_normal_server_read(self):
+        """Control: the same hook on a normal server does log the transcripts it reads."""
+        s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
+        with tempfile.TemporaryDirectory() as d:
+            log, script = os.path.join(d, 'opened.log'), os.path.join(d, 'hooked.py')
+            with open(script, 'w') as fh:
+                fh.write(self.HOOK)
+            env = dict(os.environ, CLAUDE_CONFIG_DIR=FIX, PYTHONPATH=os.path.join(ROOT, 'src'),
+                       ORBITAL_CREW_CONFIG=os.path.join(d, 'none.json'))
+            srv = subprocess.Popen([sys.executable, script, FIX, log, 'live', '--no-open', '--port', str(port)],
+                                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                base = 'http://127.0.0.1:%d' % port
+                for _ in range(60):
+                    try:
+                        urllib.request.urlopen(base + '/api/ping', timeout=1).read(); break
+                    except Exception:
+                        time.sleep(0.1)
+                self.assertTrue(json.loads(urllib.request.urlopen(base + '/api/sessions?scope=replay', timeout=5).read()))
+            finally:
+                srv.terminate(); srv.wait(5)
+            with open(log) as fh:
+                self.assertIn('.jsonl', fh.read())
